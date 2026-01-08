@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AI Coding Error Detector</title>
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f7fb;
+      padding: 40px;
+      color: #333;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+      background: #ffffff;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+    }
+
+    h2 {
+      margin-top: 0;
+    }
+
+    h3 {
+      margin-top: 30px;
+    }
+
+    label {
+      font-weight: 600;
+    }
+
+    select, textarea {
+      width: 100%;
+      margin-top: 6px;
+      margin-bottom: 16px;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-family: monospace;
+      font-size: 14px;
+    }
+
+    textarea {
+      height: 140px;
+    }
+
+    button {
+      background: #4f46e5;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      font-size: 15px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      background: #aaa;
+      cursor: not-allowed;
+    }
+
+    #loading {
+      margin-top: 12px;
+      color: #4f46e5;
+      font-weight: 500;
+    }
+
+    .result-wrapper {
+      margin-top: 20px;
+    }
+
+    .legend {
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 8px;
+    }
+
+    .code-block {
+      background: #0f172a;
+      color: #e5e7eb;
+      padding: 18px;
+      border-radius: 10px;
+      font-family: monospace;
+      font-size: 14px;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+
+    .changed-line {
+      display: block;
+      background: rgba(34,197,94,0.15);
+      border-left: 4px solid #22c55e;
+      padding: 2px 6px;
+      font-weight: bold;
+    }
+
+    .section-hint {
+      font-size: 14px;
+      color: #555;
+      margin-bottom: 10px;
+    }
+
+    .tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 25px;
+}
+
+.tab {
+  padding: 10px 18px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 600;
+  background: #e5e7eb;
+  color: #555;
+}
+
+.tab:hover {
+  background: #d1d5db;
+}
+
+.tab.active {
+  background: #4f46e5;
+  color: white;
+}
+
+  </style>
+
+
+</head>
+
+<body>
+
+<nav class="tabs">
+  <a href="index.html" class="tab active">🛠 Error Detector</a>
+  <a href="converter.html" class="tab">🔄 Code Converter</a>
+</nav>
+
+<div class="container">
+
+  <h2>🤖 AI Coding Error Detector</h2>
+  <p class="section-hint">
+    Select a language, paste your code and error message, then let AI explain and fix it.
+  </p>
+
+  <!-- INPUT -->
+  <h3>1️⃣ Input</h3>
+
+  <label>Programming Language</label>
+  <select id="language">
+    <option value="">-- Select Language --</option>
+    <option value="python">Python</option>
+    <option value="javascript">JavaScript</option>
+    <option value="java">Java</option>
+    <option value="cpp">C++</option>
+    <option value="php">PHP</option>
+    <option value="csharp">C#</option>
+    <option value="go">Go</option>
+    <option value="flutter">Flutter</option>
+    <option value="html">HTML</option>
+    <option value="css">CSS</option>
+  </select>
+
+  <label>Code</label>
+  <textarea id="code" placeholder="Paste your code here..."></textarea>
+
+  <label>Error Message</label>
+  <textarea id="error" placeholder="Paste the error message here..."></textarea>
+
+  <!-- ACTION -->
+  <h3>2️⃣ Analyze</h3>
+
+  <button id="analyzeBtn" onclick="analyze()">Analyze Error</button>
+
+  <p id="loading" style="display:none;">
+    ⏳ Analyzing… this may take a few seconds
+  </p>
+
+  <!-- RESULT -->
+  <h3>3️⃣ Result</h3>
+
+  <div class="result-wrapper">
+    <p class="legend">🟢 Highlighted lines show what was changed</p>
+    <div id="result" class="code-block"></div>
+  </div>
+
+</div>
+
+<script>
+function renderWithHighlight(text) {
+  const lines = text.split("\n");
+  let html = "";
+
+  for (let line of lines) {
+    if (line.includes("# CHANGED") || line.includes("// CHANGED")) {
+      html += `<span class="changed-line">${escapeHtml(line)}</span>\n`;
+    } else {
+      html += `${escapeHtml(line)}\n`;
+    }
+  }
+
+  return html;
+}
+
+function escapeHtml(str) {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+async function analyze() {
+  const language = document.getElementById("language").value;
+  const code = document.getElementById("code").value;
+  const error = document.getElementById("error").value;
+
+  if (!language) {
+    alert("Please select a programming language.");
+    return;
+  }
+
+  document.getElementById("analyzeBtn").disabled = true;
+  document.getElementById("loading").style.display = "block";
+  document.getElementById("result").innerText = "";
+
+  try {
+    const response = await fetch("/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ language, code, error })
+    });
+
+    const data = await response.json();
+
+    if (data.error) {
+      document.getElementById("result").innerText = "❌ " + data.error;
+    } else {
+      document.getElementById("result").innerHTML =
+        renderWithHighlight(data.result);
+      document.getElementById("result")
+        .scrollIntoView({ behavior: "smooth" });
+    }
+  } catch {
+    document.getElementById("result").innerText =
+      "❌ Network error. Please try again.";
+  } finally {
+    document.getElementById("analyzeBtn").disabled = false;
+    document.getElementById("loading").style.display = "none";
+  }
+}
+</script>
+
+</body>
+</html>
